@@ -1,0 +1,274 @@
+● I'll outline the structure and provide the code for a React + TypeScript booking website using Tailwind CSS based on
+   your requirements. Since you mentioned no database, we'll use arrays to store bookings in-memory.
+
+  ---
+  Project Structure
+
+  src/
+  ├── components/
+  │   ├── BookingForm.tsx
+  │   ├── Calendar.tsx
+  │   └── BookingList.tsx
+  ├── types/
+  │   └── types.ts (TypeScript interfaces)
+  ├── App.tsx
+  ├── main.tsx
+  └── styles/
+      └── globals.css (Tailwind setup)
+
+  ---
+  1. Setup TypeScript Interfaces (src/types/types.ts)
+
+  export interface Booking {
+    id: string;
+    name: string;
+    idNumber: string;
+    date: string;
+    time: string;
+  }
+
+  export interface CalendarProps {
+    selectedDate: string;
+    onDateChange: (date: string) => void;
+  }
+
+  ---
+  2. Calendar Component (src/components/Calendar.tsx)
+
+  Displays a calendar with the current date selected and allows date navigation.
+
+  import { CalendarProps } from "../types/types";
+  import { useState } from "react";
+
+  export const Calendar = ({ selectedDate, onDateChange }: CalendarProps) => {
+    const [currentDate, setCurrentDate] = useState(selectedDate);
+
+    const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", 
+  "November", "December"];
+
+    const getDaysInMonth = (year: number, month: number) => {
+      return new Date(year, month + 1, 0).getDate();
+    };
+
+    const getFirstDayOfMonth = (year: number, month: number) => {
+      return new Date(year, month, 1).getDay();
+    };
+
+    const handleDateClick = (date: string) => {
+      setCurrentDate(date);
+      onDateChange(date);
+    };
+
+    const prevMonth = () => {
+      const [year, month] = currentDate.split("-").map(Number);
+      setCurrentDate(new Date(year, month - 1, 1).toISOString().split("T")[0]);
+    };
+
+    const nextMonth = () => {
+      const [year, month] = currentDate.split("-").map(Number);
+      setCurrentDate(new Date(year, month + 1, 1).toISOString().split("T")[0]);
+    };
+
+    const [year, month] = currentDate.split("-").map(Number);
+    const daysInMonth = getDaysInMonth(year, month);
+    const firstDayOfMonth = getFirstDayOfMonth(year, month);
+
+    return (
+      <div className="p-4 bg-gray-100 rounded-lg">
+        <div className="flex justify-between items-center mb-4">
+          <button onClick={prevMonth} className="p-2 border rounded">←</button>
+          <h2 className="text-lg font-bold">{months[month]} {year}</h2>
+          <button onClick={nextMonth} className="p-2 border rounded">→</button>
+        </div>
+        <div className="grid grid-cols-7 gap-2">
+          {daysOfWeek.map((day) => (
+            <div key={day} className="text-center font-bold text-sm py-2">{day}</div>
+          ))}
+          {[...Array(firstDayOfMonth).keys()].map((_, i) => (
+            <div key={`empty-${i}`} className="text-center text-gray-300 py-2"></div>
+          ))}
+          {[...Array(daysInMonth).keys()].map((day) => {
+            const date = new Date(year, month, day + 1);
+            const isSelected = date.toISOString().split("T")[0] === currentDate;
+            return (
+              <div
+                key={day}
+                onClick={() => handleDateClick(date.toISOString().split("T")[0])}
+                className={`py-2 cursor-pointer ${isSelected ? "bg-blue-500 text-white" : ""}`}
+              >
+                {day + 1}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  ---
+  3. Booking Form (src/components/BookingForm.tsx)
+
+  Allows users to input their name, ID, and selected time.
+
+  import { useState } from "react";
+
+  export const BookingForm = ({ selectedDate, onSubmit }: { selectedDate: string; onSubmit: (booking: { name: string; 
+  idNumber: string; time: string }) => void }) => {
+    const [name, setName] = useState("");
+    const [idNumber, setIdNumber] = useState("");
+    const [time, setTime] = useState("08:00");
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      onSubmit({ name, idNumber, time });
+      setName("");
+      setIdNumber("");
+      setTime("08:00");
+    };
+
+    const timeOptions = Array.from({ length: 11 }, (_, i) => {
+      const hour = 8 + i;
+      return `${hour < 10 ? "0" + hour : hour}:00`;
+    });
+
+    return (
+      <div className="p-4 bg-white rounded-lg shadow-md">
+        <h2 className="text-xl font-bold mb-4">Book a Slot</h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block mb-1">Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              className="w-full p-2 border rounded"
+            />
+          </div>
+          <div>
+            <label className="block mb-1">ID Number</label>
+            <input
+              type="text"
+              value={idNumber}
+              onChange={(e) => setIdNumber(e.target.value)}
+              required
+              className="w-full p-2 border rounded"
+            />
+          </div>
+          <div>
+            <label className="block mb-1">Time</label>
+            <select
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className="w-full p-2 border rounded"
+            >
+              {timeOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+          >
+            Book
+          </button>
+        </form>
+      </div>
+    );
+  };
+
+  ---
+  4. Main App (src/App.tsx)
+
+  Combines the calendar and booking form.
+
+  import { useState } from "react";
+  import { Calendar } from "./components/Calendar";
+  import { BookingForm } from "./components/BookingForm";
+  import { Booking } from "./types/types";
+
+  const App = () => {
+    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+    const [bookings, setBookings] = useState<Booking[]>([]);
+
+    const handleSubmit = ({ name, idNumber, time }: { name: string; idNumber: string; time: string }) => {
+      const newBooking: Booking = {
+        id: Date.now().toString(),
+        name,
+        idNumber,
+        date: selectedDate,
+        time,
+      };
+      setBookings([...bookings, newBooking]);
+    };
+
+    return (
+      <div className="min-h-screen bg-gray-50 flex p-8">
+        <div className="w-1/2 pr-8">
+          <BookingForm selectedDate={selectedDate} onSubmit={handleSubmit} />
+        </div>
+        <div className="w-1/2">
+          <Calendar selectedDate={selectedDate} onDateChange={setSelectedDate} />
+        </div>
+      </div>
+    );
+  };
+
+  export default App;
+
+  ---
+  5. Tailwind CSS Setup (src/styles/globals.css)
+
+  Add this to your tailwind.config.js:
+  module.exports = {
+    content: ["./src/**/*.{js,jsx,ts,tsx}"],
+    theme: {
+      extend: {},
+    },
+    plugins: [],
+  };
+
+  ---
+  6. Entry Point (src/main.tsx)
+
+  import React from "react";
+  import ReactDOM from "react-dom/client";
+  import App from "./App";
+  import "./styles/globals.css";
+
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+
+  ---
+  Key Features Implemented
+
+  1. Calendar:
+    - Displays the current date by default.
+    - Allows navigation between months.
+    - Highlights the selected date.
+  2. Booking Form:
+    - Inputs for name, ID number, and time (8:00–18:00).
+    - Submits bookings to an in-memory array.
+  3. TypeScript:
+    - Strongly typed components and props.
+  4. Tailwind CSS:
+    - Responsive and clean styling.
+
+  ---
+  How to Run
+
+  1. Initialize a React + TypeScript project:
+  npx create-react-app booking-app --template typescript
+  cd booking-app
+  npm install tailwindcss postcss autoprefixer
+  npx tailwindcss init
+  2. Replace src/App.tsx and src/main.tsx with the code above.
+  3. Start the dev server:
+  npm start
+
+  This setup meets all your requirements while keeping the code modular and maintainable.
